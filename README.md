@@ -17,7 +17,7 @@ to the data source it came from**. It ends with a clear verdict
    onchain checks only apply to Solana tokens; stablecoins are judged
    differently from volatile tokens (a freeze authority is expected for a
    regulated stablecoin, and a pegged price is not a volatility signal).
-3. **Gathers live data** from three free public sources (no API key):
+3. **Gathers live data** from three public sources (CoinGecko uses the Pro API when `CG_API_KEY` is set, otherwise the free API):
    - **CoinGecko API** — market snapshot (price, market cap, volume,
      24h/7d/30d change, supply, rank, categories), 30-day daily price
      history, and the top coins in the token's category for comparables.
@@ -66,8 +66,10 @@ npm test
 
 ## What the CoinGecko API does in this project
 
-CoinGecko is the core data source. The agent uses the **free public API
-with no key** (`https://api.coingecko.com/api/v3`):
+CoinGecko is the core data source. The agent uses the **Pro API when
+`CG_API_KEY` is set** (a local `.env` file, never committed, or the
+environment) and the **free public API** (`https://api.coingecko.com/api/v3`)
+otherwise:
 
 | Endpoint | Used for |
 |---|---|

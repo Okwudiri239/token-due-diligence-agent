@@ -12,14 +12,17 @@
  *
  * The memo is printed to stdout and, unless --no-file is given, also saved
  * to output/memo-<SYMBOL>-<YYYYMMDD-HHMM>.md next to this file.
- * No API keys are used. All data comes from free public endpoints:
- * CoinGecko, GeckoTerminal and the public Solana RPC. Read-only.
+ * CoinGecko uses the Pro API when CG_API_KEY is set (a local .env file in
+ * the project root, or the environment) and the free public API otherwise.
+ * All data comes from public endpoints: CoinGecko, GeckoTerminal and the
+ * public Solana RPC. Read-only.
  */
 
 const fs = require('fs');
 const path = require('path');
 const { runDueDiligence } = require('./src/agent');
 const { renderMarkdown } = require('./src/memo');
+const { apiTier } = require('./src/coingecko');
 
 function printHelp() {
   console.log(`
@@ -39,8 +42,9 @@ Options:
   --no-cache      Ignore the local response cache and fetch everything fresh
   --help          Show this help
 
-Data sources (all free, no key, read-only):
-  CoinGecko public API   — market data, 30d price history, categories, comparables
+Data sources (read-only):
+  CoinGecko API          — market data, 30d price history, categories, comparables
+                           (Pro API when CG_API_KEY is set, free public API otherwise)
   GeckoTerminal API      — Solana DEX pools and liquidity
   Solana public RPC      — token supply, mint/freeze authority, largest holders
 `);
@@ -85,6 +89,7 @@ async function main() {
 
   const log = args.verbose ? (m) => console.error(`[agent] ${m}`) : () => {};
   log(`Starting due diligence on "${args.input}"…`);
+  log(`CoinGecko API tier: ${apiTier}`);
 
   let report;
   try {

@@ -1,14 +1,41 @@
 /**
- * coingecko.js — CoinGecko public API (no key) + GeckoTerminal public API (no key).
+ * coingecko.js — CoinGecko API + GeckoTerminal public API (no key).
  * CoinGecko is the core data source: search, market data, price history,
  * categories and same-category comparables. GeckoTerminal (CoinGecko's DEX
  * data) supplies Solana pool / liquidity data for a token mint.
+ *
+ * CoinGecko Pro (Analyst plan, hackathon access): when a key is available
+ * as CG_API_KEY in the environment or in a local .env file in the project
+ * root, calls go to the Pro API (pro-api.coingecko.com) with the key header
+ * and its higher rate limits. The key is never committed (.env is in
+ * .gitignore) and never appears in the code. Without a key the free public
+ * API is used, exactly as before.
  */
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { fetchJson, RateLimiter } = require('./http');
 const cache = require('./cache');
 
-const CG_BASE = 'https://api.coingecko.com/api/v3';
+function loadApiKey() {
+  if (process.env.CG_API_KEY) return process.env.CG_API_KEY.trim();
+  try {
+    const text = fs.readFileSync(path.join(__dirname, '..', '.env'), 'utf8');
+    for (const line of text.split(/\r?\n/)) {
+      const m = line.match(/^\s*CG_API_KEY\s*=\s*(.+?)\s*$/);
+      if (m) return m[1].replace(/^["']|["']$/g, '').trim();
+    }
+  } catch {
+    // No .env file — the free public API is used.
+  }
+  return '';
+}
+
+const CG_API_KEY = loadApiKey();
+const CG_BASE = CG_API_KEY
+  ? 'https://pro-api.coingecko.com/api/v3'
+  : 'https://api.coingecko.com/api/v3';
+const CG_HEADERS = CG_API_KEY ? { 'x-cg-pro-api-key': CG_API_KEY } : {};
 const GT_BASE = 'https://api.geckoterminal.com/api/v2';
 
 // Free public CoinGecko is rate-limited (~10-30 calls/min without a key).
@@ -32,7 +59,7 @@ async function cg(path, ttlMs, useCache = true) {
     if (hit) return hit;
   }
   await cgLimiter.acquire();
-  const data = await fetchJson(`${CG_BASE}${path}`, { timeoutMs: 30000 });
+  const data = await fetchJson(`${CG_BASE}${path}`, { timeoutMs: 30000, headers: CG_HEADERS });
   if (useCache) cache.set(key, data, ttlMs);
   return data;
 }
@@ -149,4 +176,5 @@ module.exports = {
   getTokenInfo,
   CG_BASE,
   GT_BASE,
+  apiTier: CG_API_KEY ? 'pro' : 'free',
 };
